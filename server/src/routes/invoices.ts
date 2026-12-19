@@ -5,7 +5,7 @@ import { generateExcel } from '../services/excelGenerator';
 import { generateExportExcel } from '../services/exportGenerator';
 import { composeEmail, saveTempPDF, type EmailClient } from '../services/mailComposer';
 import { getFirmProfile } from '../routes/settings';
-import { toLocalDateString } from '../dates';
+import { toLocalDateString, isValidDateString } from '../dates';
 import archiver from 'archiver';
 import path from 'path';
 import fs from 'fs';
@@ -106,6 +106,15 @@ router.get('/export', async (req: Request, res: Response) => {
 
     if (!startDate !== !endDate) {
       return res.status(400).json({ error: 'startDate and endDate must be provided together' });
+    }
+    if (startDate && endDate) {
+      if (!isValidDateString(startDate) || !isValidDateString(endDate)) {
+        return res.status(400).json({ error: 'startDate and endDate must be valid dates in YYYY-MM-DD format' });
+      }
+      // YYYY-MM-DD strings compare correctly as text
+      if (startDate > endDate) {
+        return res.status(400).json({ error: 'startDate must be on or before endDate' });
+      }
     }
 
     // Resolve the client (if filtering by one) so a bad id gives a clear error and we can name the file

@@ -31,8 +31,9 @@ export default function ConfirmDialog({ title, body, confirmLabel, cancelLabel =
       <h2 className="modal-title" id="confirm-title">{title}</h2>
       <div className="modal-body-text">{body}</div>
       <div className="modal-actions">
-        <button type="button" className="btn btn-secondary" onClick={onClose} disabled={busy}>{cancelLabel}</button>
-        <button type="button" className={tone === 'danger' ? 'btn btn-danger' : 'btn btn-primary'} onClick={confirm} disabled={busy} autoFocus>
+        {/* Destructive dialogs open with Cancel focused, so a stray Enter/Space can't delete anything */}
+        <button type="button" className="btn btn-secondary" onClick={onClose} disabled={busy} autoFocus={tone === 'danger'}>{cancelLabel}</button>
+        <button type="button" className={tone === 'danger' ? 'btn btn-danger' : 'btn btn-primary'} onClick={confirm} disabled={busy} autoFocus={tone !== 'danger'}>
           {busy && <Loader2 size={16} className="spin" />}
           {confirmLabel}
         </button>

@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback, type ReactNode } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { getDashboard, type DashboardData, downloadPDF, updateInvoiceStatus } from '../api';
-import { useToast } from '../context/ToastContext';
+import { useToast, useToastOnError } from '../context/ToastContext';
 import { Banknote, ClipboardList, Wallet, FileText, Pencil, CircleCheck, Download, Receipt, Users, ArrowRight, SlidersHorizontal } from 'lucide-react';
 import { formatDate, formatINR, financialYearLabel, plural } from '../format';
 import { CardHeader, EmptyState, InvoiceCard, Loading, PageHeader, StatusBadge } from '../components/ui';
@@ -44,6 +44,7 @@ export default function Dashboard() {
 
   const navigate = useNavigate();
   const { addToast } = useToast();
+  const reportErrors = useToastOnError();
 
   const fetchData = useCallback(async () => {
     try {
@@ -226,7 +227,7 @@ export default function Dashboard() {
                         <td className="actions-col">
                           <div className="row-actions">
                             <button className="icon-btn" title="Edit" aria-label={`Edit ${inv.invoice_number}`} onClick={() => navigate(`/invoices/${inv.id}/edit`)}><Pencil size={20} /></button>
-                            <button className="icon-btn" title="Download PDF" aria-label={`Download PDF of ${inv.invoice_number}`} onClick={() => downloadPDF(inv.id, inv.invoice_number, inv.client_name, inv.date)}><Download size={20} /></button>
+                            <button className="icon-btn" title="Download PDF" aria-label={`Download PDF of ${inv.invoice_number}`} onClick={() => reportErrors(downloadPDF(inv.id, inv.invoice_number, inv.client_name, inv.date))}><Download size={20} /></button>
                             {inv.status !== 'paid' && inv.status !== 'cancelled' && (
                               <button className="icon-btn" title="Mark as paid" aria-label={`Mark ${inv.invoice_number} as paid`} onClick={() => handleMarkPaid(inv.id)}><CircleCheck size={20} /></button>
                             )}

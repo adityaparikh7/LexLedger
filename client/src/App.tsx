@@ -1,4 +1,4 @@
-import { HashRouter, Routes, Route, NavLink, Link, useLocation } from 'react-router-dom';
+import { HashRouter, Routes, Route, NavLink, Link, useLocation, useParams } from 'react-router-dom';
 import { useState, useCallback, useEffect, type ReactNode } from 'react';
 import Dashboard from './pages/Dashboard';
 import Invoices from './pages/Invoices';
@@ -36,6 +36,14 @@ const isWinElectron = typeof window !== 'undefined' &&
   window.electronAPI?.platform === 'win32';
 
 const navClass = ({ isActive }: { isActive: boolean }) => `nav-item${isActive ? ' active' : ''}`;
+
+/** /invoices/new and /invoices/:id/edit render the same component at the same position, so React would keep
+ *  its state between them (e.g. an edited invoice's lines and payments leaking into "New invoice").
+ *  Keying on the invoice id gives every invoice, and the blank form, a fresh instance. */
+function InvoiceFormRoute() {
+  const { id } = useParams();
+  return <InvoiceForm key={id ?? 'new'} />;
+}
 
 function FirmCard({ firmName, onClick }: { firmName: string; onClick?: () => void }) {
   return (
@@ -156,8 +164,8 @@ function App() {
             <Routes>
               <Route path="/" element={<Dashboard />} />
               <Route path="/invoices" element={<Invoices />} />
-              <Route path="/invoices/new" element={<InvoiceForm />} />
-              <Route path="/invoices/:id/edit" element={<InvoiceForm />} />
+              <Route path="/invoices/new" element={<InvoiceFormRoute />} />
+              <Route path="/invoices/:id/edit" element={<InvoiceFormRoute />} />
               <Route path="/clients" element={<Clients />} />
               <Route path="/export" element={<Export />} />
               <Route path="/settings" element={<Settings />} />

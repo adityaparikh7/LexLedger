@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Download, Loader2, X } from 'lucide-react';
 import { downloadPDF, fetchPDFPreviewUrl, type Invoice } from '../api';
-import { useToast } from '../context/ToastContext';
+import { useToast, useToastOnError } from '../context/ToastContext';
 import { Modal } from './ui';
 
 type PreviewInvoice = Pick<Invoice, 'id' | 'invoice_number' | 'client_name' | 'date'>;
@@ -9,6 +9,7 @@ type PreviewInvoice = Pick<Invoice, 'id' | 'invoice_number' | 'client_name' | 'd
 /** Inline preview of an invoice's fee memo (the saved version; no copy is stored). */
 export default function PdfPreviewModal({ invoice, onClose }: { invoice: PreviewInvoice; onClose: () => void }) {
   const { addToast } = useToast();
+  const reportErrors = useToastOnError();
   const [url, setUrl] = useState<string | null>(null);
   // Parents pass inline callbacks; keep the latest without re-running the fetch effect.
   const onCloseRef = useRef(onClose);
@@ -28,8 +29,8 @@ export default function PdfPreviewModal({ invoice, onClose }: { invoice: Preview
   }, [invoice.id, addToast]);
 
   const download = useCallback(
-    () => downloadPDF(invoice.id, invoice.invoice_number, invoice.client_name, invoice.date),
-    [invoice],
+    () => reportErrors(downloadPDF(invoice.id, invoice.invoice_number, invoice.client_name, invoice.date)),
+    [invoice, reportErrors],
   );
 
   return (

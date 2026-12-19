@@ -5,7 +5,7 @@ import {
   downloadPDF, downloadExcel, sendInvoice, sendReminder,
   type Invoice, type Payment
 } from '../api';
-import { useToast } from '../context/ToastContext';
+import { useToast, useToastOnError } from '../context/ToastContext';
 import { todayLocal } from '../dates';
 import { formatDate, formatINR, plural, financialYearLabel } from '../format';
 import {
@@ -48,6 +48,7 @@ export default function Invoices() {
   const [searchTerm, setSearchTerm] = useState<string>(location.state?.clientName || '');
   const navigate = useNavigate();
   const { addToast } = useToast();
+  const reportErrors = useToastOnError();
 
   // Row overflow menu — positioned with `fixed` so the table's scroll container can't clip it
   const [menu, setMenu] = useState<{ invoice: Invoice; top?: number; bottom?: number; left: number } | null>(null);
@@ -205,7 +206,7 @@ export default function Invoices() {
       if (result.autoAttached) {
         addToast('Invoice opened in your mail app with the PDF attached', 'success');
       } else if (result.triggerPdfDownload) {
-        downloadPDF(inv.id, inv.invoice_number, inv.client_name, inv.date);
+        reportErrors(downloadPDF(inv.id, inv.invoice_number, inv.client_name, inv.date));
         addToast('Compose opened in your browser — the PDF is downloading for you to attach', 'info');
       } else {
         addToast('Mail app opened — attach the invoice PDF manually', 'info');
@@ -377,8 +378,8 @@ export default function Invoices() {
           style={{ position: 'fixed', top: menu.top ?? 'auto', bottom: menu.bottom ?? 'auto', left: menu.left, right: 'auto' }}
           onClick={() => setMenu(null)}>
           <button role="menuitem" className="dropdown-item" onClick={() => setPreview(menuInv)}><Eye size={18} /> Preview PDF</button>
-          <button role="menuitem" className="dropdown-item" onClick={() => downloadPDF(menuInv.id, menuInv.invoice_number, menuInv.client_name, menuInv.date)}><Download size={18} /> Download PDF</button>
-          <button role="menuitem" className="dropdown-item" onClick={() => downloadExcel(menuInv.id, menuInv.invoice_number)}><FileSpreadsheet size={18} /> Download Excel</button>
+          <button role="menuitem" className="dropdown-item" onClick={() => reportErrors(downloadPDF(menuInv.id, menuInv.invoice_number, menuInv.client_name, menuInv.date))}><Download size={18} /> Download PDF</button>
+          <button role="menuitem" className="dropdown-item" onClick={() => reportErrors(downloadExcel(menuInv.id, menuInv.invoice_number))}><FileSpreadsheet size={18} /> Download Excel</button>
           <button role="menuitem" className="dropdown-item" onClick={() => handleSend(menuInv)}><Send size={18} /> Send by email</button>
           {(menuInv.status === 'sent' || menuInv.status === 'unpaid') && (
             <button role="menuitem" className="dropdown-item" onClick={() => handleRemind(menuInv.id)}><BellRing size={18} /> Send reminder</button>
