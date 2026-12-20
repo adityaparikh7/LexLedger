@@ -830,6 +830,16 @@ input[type='number'].no-spin { -moz-appearance: textfield; }
   background: var(--bg-subtle);
 }
 .payment-row.plain { padding: 0; background: none; border-radius: 0; }
+.payment-hint {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--text-secondary);
+}
 .totals-box {
   display: flex;
   flex-direction: column;

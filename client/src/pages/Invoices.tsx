@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback, useRef, useLayoutEffect } from 'react';
 import { useNavigate, useLocation, Link } from 'react-router-dom';
 import {
-  getInvoices, getInvoice, deleteInvoice, updateInvoiceStatus,
+  getInvoices, getInvoice, deleteInvoice, updateInvoiceStatus, updateInvoicePayments,
   downloadPDF, downloadExcel, sendInvoice, sendReminder,
   type Invoice, type Payment
 } from '../api';
@@ -15,6 +15,8 @@ import {
 import { EmptyState, InvoiceCard, Loading, Modal, PageHeader, StatusBadge } from '../components/ui';
 import ConfirmDialog from '../components/ConfirmDialog';
 import PdfPreviewModal from '../components/PdfPreviewModal';
+import TdsShortfallHint from '../components/TdsShortfallHint';
+import { suggestedTds } from '../payments';
 
 interface FormPayment {
   date: string;
@@ -162,14 +164,6 @@ export default function Invoices() {
   const updatePaymentEntry = (index: number, field: keyof FormPayment, value: string) => {
     const updated = [...paymentEntries];
     updated[index] = { ...updated[index], [field]: value };
-    // Auto-calculate TDS as the remainder when the amount received changes
-    if (field === 'amount_received' && paymentModal) {
-      const received = parseFloat(value) || 0;
-      const otherReceived = updated.reduce((sum, p, i) => i !== index ? sum + (parseFloat(p.amount_received) || 0) : sum, 0);
-      const otherTds = updated.reduce((sum, p, i) => i !== index ? sum + (parseFloat(p.tds_amount) || 0) : sum, 0);
-      const remaining = paymentModal.total - otherReceived - otherTds - received;
-      updated[index].tds_amount = String(Math.max(0, remaining));
-    }
     setPaymentEntries(updated);
   };
 
@@ -189,8 +183,14 @@ export default function Invoices() {
     }
     setSubmittingPayment(true);
     try {
-      await updateInvoiceStatus(paymentModal.id, 'paid', payments);
-      addToast('Invoice marked as paid', 'success');
+      if (fullySettled) {
+        await updateInvoiceStatus(paymentModal.id, 'paid', payments);
+        addToast('Invoice marked as paid', 'success');
+      } else {
+        // A part-payment: keep the invoice open so the balance still counts as outstanding
+        await updateInvoicePayments(paymentModal.id, payments);
+        addToast('Payment recorded', 'success');
+      }
       setPaymentModal(null);
       fetchInvoices();
     } catch (err: unknown) {
@@ -248,6 +248,8 @@ export default function Invoices() {
   const modalTotalReceived = paymentEntries.reduce((sum, p) => sum + (parseFloat(p.amount_received) || 0), 0);
   const modalTotalTds = paymentEntries.reduce((sum, p) => sum + (parseFloat(p.tds_amount) || 0), 0);
   const modalRemaining = paymentModal ? paymentModal.total - modalTotalReceived - modalTotalTds : 0;
+  const fullySettled = modalRemaining <= 0.01;
+  const tdsSuggestions = paymentModal ? paymentEntries.map((_, i) => suggestedTds(paymentModal.total, paymentEntries, i)) : [];
 
   if (loading) return <Loading />;
 
@@ -447,6 +449,9 @@ export default function Invoices() {
                   aria-label={`Remove payment ${idx + 1}`} title="Remove" style={{ marginBottom: 2 }}>
                   <X size={20} />
                 </button>
+                {tdsSuggestions[idx] > 0 && (
+                  <TdsShortfallHint amount={tdsSuggestions[idx]} onApply={() => updatePaymentEntry(idx, 'tds_amount', String(tdsSuggestions[idx]))} />
+                )}
               </div>
             ))}
             <div className="totals-box">
@@ -460,7 +465,7 @@ export default function Invoices() {
               <button type="button" className="btn btn-secondary" onClick={() => setPaymentModal(null)}>Cancel</button>
               <button type="submit" className="btn btn-primary" disabled={submittingPayment}>
                 {submittingPayment ? <Loader2 size={18} className="spin" /> : <Check size={18} />}
-                {submittingPayment ? 'Saving…' : 'Mark as paid'}
+                {submittingPayment ? 'Saving…' : fullySettled ? 'Mark as paid' : 'Record payment'}
               </button>
             </div>
           </form>

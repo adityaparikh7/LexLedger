@@ -11,6 +11,8 @@ import { ArrowLeft, X, Loader2, Plus, Eye } from 'lucide-react';
 import { CardHeader, Loading, PageHeader, StatusBadge } from '../components/ui';
 import ClientModal from '../components/ClientModal';
 import PdfPreviewModal from '../components/PdfPreviewModal';
+import TdsShortfallHint from '../components/TdsShortfallHint';
+import { suggestedTds } from '../payments';
 
 interface FormLineItem {
   description: string;
@@ -158,6 +160,7 @@ export default function InvoiceForm() {
   const totalReceived = payments.reduce((sum, p) => sum + (parseFloat(p.amount_received) || 0), 0);
   const totalTds = payments.reduce((sum, p) => sum + (parseFloat(p.tds_amount) || 0), 0);
   const remainingBalance = total - totalReceived - totalTds;
+  const tdsSuggestions = payments.map((_, i) => suggestedTds(total, payments, i));
 
   const addPayment = () => {
     setPayments([...payments, { date: todayLocal(), amount_received: '', tds_amount: '' }]);
@@ -168,14 +171,6 @@ export default function InvoiceForm() {
   const updatePayment = (index: number, field: keyof FormPayment, value: string) => {
     const updated = [...payments];
     updated[index] = { ...updated[index], [field]: value };
-    // Auto-calculate TDS as the remainder when the amount received changes
-    if (field === 'amount_received') {
-      const received = parseFloat(value) || 0;
-      const otherReceived = updated.reduce((sum, p, i) => i !== index ? sum + (parseFloat(p.amount_received) || 0) : sum, 0);
-      const otherTds = updated.reduce((sum, p, i) => i !== index ? sum + (parseFloat(p.tds_amount) || 0) : sum, 0);
-      const remaining = total - otherReceived - otherTds - received;
-      updated[index].tds_amount = String(Math.max(0, remaining));
-    }
     setPayments(updated);
   };
 
@@ -381,6 +376,9 @@ export default function InvoiceForm() {
                     aria-label={`Remove payment ${idx + 1}`} style={{ marginBottom: 2 }}>
                     <X size={20} />
                   </button>
+                  {tdsSuggestions[idx] > 0 && (
+                    <TdsShortfallHint amount={tdsSuggestions[idx]} onApply={() => updatePayment(idx, 'tds_amount', String(tdsSuggestions[idx]))} />
+                  )}
                 </div>
               )) : (
                 <p className="text-muted">No payments recorded yet. Use “Add payment” when the client pays.</p>
